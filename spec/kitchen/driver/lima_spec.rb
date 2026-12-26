@@ -113,6 +113,18 @@ RSpec.describe Kitchen::Driver::Lima do
     it "properly escapes strings with quotes, backslashes, and newlines" do
       expect(driver.send(:format_yaml_scalar, "a \"b\" \\ c\nd")).to eq('"a \\"b\\" \\\\ c\\nd"')
     end
+
+    it "respects LIMA_HOME when locating ssh.config" do
+      custom_home = "/tmp/custom-lima-home"
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("LIMA_HOME").and_return(custom_home)
+      allow(File).to receive(:exist?).with("#{custom_home}/tk-default-freebsd-151/ssh.config").and_return(true)
+      allow(File).to receive(:read).with("#{custom_home}/tk-default-freebsd-151/ssh.config").and_return(ssh_config_content)
+
+      driver.create(state)
+      expect(state[:port]).to eq(54321)
+      expect(state[:lima_instance]).to eq("tk-default-freebsd-151")
+    end
   end
 
   describe "#destroy" do
