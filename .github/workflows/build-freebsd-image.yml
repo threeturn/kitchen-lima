@@ -64,6 +64,8 @@ jobs:
           ssh-keygen -t ed25519 -N "" -f id_builder
           PUBKEY=$(cat id_builder.pub)
 
+          # Don't set lock_passwd: FreeBSD 15.2 then locks the whole account, SSH keys included.
+          # Without a password set, builder can only log in with its key anyway.
           cat << EOF > user-data
           #cloud-config
           growpart:
@@ -78,7 +80,6 @@ jobs:
               sudo: ALL=(ALL) NOPASSWD:ALL
               groups:
                 - wheel
-              lock_passwd: true
               ssh_authorized_keys:
                 - ${PUBKEY}
           EOF
