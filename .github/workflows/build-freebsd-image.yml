@@ -13,6 +13,11 @@ on:
         options:
           - '15.1'
           - '15.2'
+      cinc_version:
+        description: 'Cinc major or exact version passed to install.sh -v (e.g. 19)'
+        required: false
+        default: '19'
+        type: string
 
 permissions:
   contents: write
@@ -23,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FREEBSD_VERSION: ${{ inputs.freebsd_version || '15.1' }}
+      CINC_VERSION: ${{ inputs.cinc_version || '19' }}
 
     steps:
       - name: Checkout repository
@@ -131,7 +137,7 @@ jobs:
           echo "SSH connection established in ${ELAPSED} seconds."
 
           # Execute provisioning inside the guest
-          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222 -i id_builder builder@127.0.0.1 << 'EOF'
+          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222 -i id_builder builder@127.0.0.1 "CINC_VERSION='${CINC_VERSION}' sh -s" << 'EOF'
           set -eux
 
           echo "=== Step 1: Upgrading base system and ports ==="
@@ -139,9 +145,9 @@ jobs:
           sudo pkg upgrade -y
           sudo pkg install -y sudo curl
 
-          echo "=== Step 2: Installing Cinc Client ==="
+          echo "=== Step 2: Installing Cinc Client (version: ${CINC_VERSION}) ==="
           curl -fsSL -o /tmp/cinc-install.sh https://omnitruck.cinc.sh/install.sh
-          sudo sh /tmp/cinc-install.sh
+          sudo sh /tmp/cinc-install.sh -v "${CINC_VERSION}"
           rm -f /tmp/cinc-install.sh
           /opt/cinc/bin/cinc-client --version
 
