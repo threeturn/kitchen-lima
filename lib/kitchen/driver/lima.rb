@@ -24,9 +24,16 @@ module Kitchen
       default_config :lima_config, {}
 
       def create(state)
-        return if state[:lima_instance]
+        # :hostname is only set once the VM is fully up, so :lima_instance on its own
+        # means an earlier create failed part-way and must be retried.
+        return if state[:lima_instance] && state[:hostname]
 
         vm_name = default_vm_name
+        if state[:lima_instance]
+          info("Removing Lima VM '#{vm_name}' left over from a failed create...")
+          delete_vm(vm_name)
+        end
+
         tpl = resolve_template(config[:template].to_s)
 
         cmd = ["limactl", "start", "--name=#{vm_name}", "--vm-type=#{config[:vm_type]}"]
@@ -74,7 +81,7 @@ module Kitchen
         return unless vm_name
 
         info("Destroying Lima VM '#{vm_name}'...")
-        system("limactl", "delete", "--force", vm_name, out: File::NULL, err: File::NULL)
+        delete_vm(vm_name)
         state.delete(:lima_instance)
         state.delete(:hostname)
         state.delete(:port)
@@ -89,6 +96,10 @@ module Kitchen
       def default_vm_name
         root = File.expand_path(config[:kitchen_root] || Dir.pwd)
         "tk-#{instance.name}-#{Digest::SHA256.hexdigest(root)[0, 8]}".downcase.gsub(/[^a-z0-9_-]/, "-")
+      end
+
+      def delete_vm(vm_name)
+        system("limactl", "delete", "--force", vm_name, out: File::NULL, err: File::NULL)
       end
 
       def lima_home
