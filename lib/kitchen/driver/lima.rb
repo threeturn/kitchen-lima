@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "kitchen"
+require "digest"
 require "json"
 require "kitchen/driver/lima_version"
 
@@ -68,7 +69,10 @@ module Kitchen
       end
 
       def destroy(state)
-        vm_name = state[:lima_instance] || default_vm_name
+        # Without recorded state this project owns no VM, so there is nothing to delete.
+        vm_name = state[:lima_instance]
+        return unless vm_name
+
         info("Destroying Lima VM '#{vm_name}'...")
         system("limactl", "delete", "--force", vm_name, out: File::NULL, err: File::NULL)
         state.delete(:lima_instance)
@@ -80,8 +84,11 @@ module Kitchen
 
       private
 
+      # Includes a hash of the project path so that projects sharing suite and
+      # platform names don't end up using the same VM.
       def default_vm_name
-        "tk-#{instance.name}".downcase.gsub(/[^a-z0-9_-]/, "-")
+        root = File.expand_path(config[:kitchen_root] || Dir.pwd)
+        "tk-#{instance.name}-#{Digest::SHA256.hexdigest(root)[0, 8]}".downcase.gsub(/[^a-z0-9_-]/, "-")
       end
 
       def lima_home
