@@ -191,6 +191,7 @@ This repository includes a fully automated GitHub Actions workflow: [`.github/wo
 - **Sanitization & Clean State**:
   - Cleans the package cache (`pkg clean -y -a`).
   - Removes the builder user, its sudo rule, and ephemeral SSH keys.
+  - Removes SSH host keys so each VM generates its own on first boot.
   - Clears logs, temporary files, and machine-specific identifiers.
   - Re-creates `/firstboot` so consumer VM instances correctly trigger hostname and network configuration on their initial launch.
   - Zeroes free disk sectors (`dd if=/dev/zero ...`) to maximize compression efficiency.
