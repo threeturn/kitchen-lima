@@ -119,7 +119,7 @@ module Kitchen
 
       def resolve_template_name(raw)
         case raw
-        when "freebsd-15.1", "freebsd15.1", "freebsd15", "freebsd"
+        when "freebsd-15.2", "freebsd15.2", "freebsd-15.1", "freebsd15.1", "freebsd15", "freebsd"
           "freebsd-15"
         when "alma9", "almalinux9", "almalinux-9"
           "almalinux-9"
