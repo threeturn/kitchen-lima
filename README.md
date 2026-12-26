@@ -175,7 +175,7 @@ platforms:
 ```
 
 ### AlmaLinux 10.3 with Cinc
-AlmaLinux images with Cinc Client pre-installed are published as `almalinux-10.3-cinc-YYYYMMDD` releases. They are based on the `x86_64_v2` build, so they also run on Intel Macs without AVX2. Replace `YYYYMMDD` and the digest with the values from the [release](https://github.com/threeturn/kitchen-lima/releases) you want to use:
+AlmaLinux images with Cinc Client pre-installed are published as `almalinux-10.3-cinc-YYYYMMDD` releases. They are based on the `x86_64_v2` build, so they also run on Intel Macs without AVX2. For a newer build, replace the date and the digest with the values from its [release](https://github.com/threeturn/kitchen-lima/releases):
 
 ```yaml
 platforms:
@@ -183,8 +183,8 @@ platforms:
     driver:
       template: almalinux-10
       set:
-        - '.images[0].location = "https://github.com/threeturn/kitchen-lima/releases/download/almalinux-10.3-cinc-YYYYMMDD/almalinux-10.3-cinc-x86_64_v2-YYYYMMDD.qcow2"'
-        - '.images[0].digest = "sha256:<contents of the .sha256 file>"'
+        - '.images[0].location = "https://github.com/threeturn/kitchen-lima/releases/download/almalinux-10.3-cinc-20261226/almalinux-10.3-cinc-x86_64_v2-20261226.qcow2"'
+        - '.images[0].digest = "sha256:1e04b1bd382ed6431af27a9a099916e368bed8b964979bc7e7774422d99f31be"'
 ```
 
 ---
