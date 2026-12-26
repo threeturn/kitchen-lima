@@ -164,6 +164,8 @@ jobs:
             echo "ERROR: builder user was not fully removed" >&2
             exit 1
           fi
+          # Remove SSH host keys; sshd generates new ones on the consumer's first boot
+          rm -f /etc/ssh/ssh_host_*
           # Clean machine-specific identifiers and logs (preserve package defaults in /etc/rc.conf.d)
           rm -rf /tmp/* /var/tmp/* /var/log/*.log /var/log/messages* /var/log/nuageinit.log
           # Zero out deleted disk blocks so qemu-img and xz compress them efficiently
