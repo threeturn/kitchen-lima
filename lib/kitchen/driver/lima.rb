@@ -25,7 +25,7 @@ module Kitchen
       def create(state)
         return if state[:lima_instance]
 
-        vm_name = "tk-#{instance.name}".downcase.gsub(/[^a-z0-9_-]/, "-")
+        vm_name = default_vm_name
         tpl = resolve_template(config[:template].to_s)
 
         cmd = ["limactl", "start", "--name=#{vm_name}", "--vm-type=#{config[:vm_type]}"]
@@ -48,21 +48,22 @@ module Kitchen
         cmd << tpl
 
         info("Creating Lima VM '#{vm_name}' from #{tpl} using #{config[:vm_type]}...")
+        # Record vm_name before starting so `kitchen destroy` can clean up partial VMs.
+        state[:lima_instance] = vm_name
         run_cmd(cmd)
 
         ssh_config_path = File.join(lima_home, vm_name, "ssh.config")
         raise ActionFailed, "Lima SSH config not found at #{ssh_config_path}" unless File.exist?(ssh_config_path)
 
         ssh_cfg = File.read(ssh_config_path)
-        state[:hostname]      = ssh_cfg[/HostName\s+(\S+)/i, 1] || "127.0.0.1"
-        state[:port]          = ssh_cfg[/Port\s+(\d+)/i, 1]&.to_i
-        state[:username]      = ssh_cfg[/User\s+(\S+)/i, 1]
-        state[:ssh_key]       = ssh_cfg[/IdentityFile\s+"?([^"\n\r]+)"?/i, 1]&.strip
-        state[:lima_instance] = vm_name
+        state[:hostname] = ssh_cfg[/HostName\s+(\S+)/i, 1] || "127.0.0.1"
+        state[:port]     = ssh_cfg[/Port\s+(\d+)/i, 1]&.to_i
+        state[:username] = ssh_cfg[/User\s+(\S+)/i, 1]
+        state[:ssh_key]  = ssh_cfg[/IdentityFile\s+"?([^"\n\r]+)"?/i, 1]&.strip
       end
 
       def destroy(state)
-        vm_name = state[:lima_instance] || "tk-#{instance.name}".downcase.gsub(/[^a-z0-9_-]/, "-")
+        vm_name = state[:lima_instance] || default_vm_name
         info("Destroying Lima VM '#{vm_name}'...")
         system("limactl", "delete", "--force", vm_name, out: File::NULL, err: File::NULL)
         state.delete(:lima_instance)
@@ -73,6 +74,10 @@ module Kitchen
       end
 
       private
+
+      def default_vm_name
+        "tk-#{instance.name}".downcase.gsub(/[^a-z0-9_-]/, "-")
+      end
 
       def lima_home
         env_home = ENV["LIMA_HOME"]
