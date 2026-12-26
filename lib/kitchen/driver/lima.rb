@@ -50,7 +50,12 @@ module Kitchen
         info("Creating Lima VM '#{vm_name}' from #{tpl} using #{config[:vm_type]}...")
         # Record vm_name before starting so `kitchen destroy` can clean up partial VMs.
         state[:lima_instance] = vm_name
-        run_cmd(cmd)
+        begin
+          run_cmd(cmd)
+        rescue ActionFailed => e
+          log_serial_tail(vm_name)
+          raise e
+        end
 
         ssh_config_path = File.join(lima_home, vm_name, "ssh.config")
         raise ActionFailed, "Lima SSH config not found at #{ssh_config_path}" unless File.exist?(ssh_config_path)
@@ -84,6 +89,19 @@ module Kitchen
         return File.expand_path(env_home) if env_home && !env_home.empty?
 
         File.expand_path("~/.lima")
+      end
+
+      def log_serial_tail(vm_name, lines: 40)
+        serial_log = File.join(lima_home, vm_name, "serial.log")
+        return unless File.exist?(serial_log)
+
+        tail = File.readlines(serial_log, chomp: true).last(lines)
+        return if tail.empty?
+
+        warn("Last #{tail.length} line(s) of #{serial_log}:")
+        tail.each { |line| warn("  #{line}") }
+      rescue StandardError
+        nil
       end
 
       def resolve_template(raw)
