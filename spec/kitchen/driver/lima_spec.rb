@@ -126,11 +126,14 @@ RSpec.describe Kitchen::Driver::Lima do
       expect(state[:lima_instance]).to eq("tk-default-freebsd-151")
     end
 
-    it "preserves state[:lima_instance] when create fails" do
+    it "preserves state[:lima_instance] and logs serial.log tail when create fails" do
       allow(driver).to receive(:run_cmd).and_raise(Kitchen::ActionFailed, "boom")
+      allow(File).to receive(:exist?).with(%r{\.lima/tk-default-freebsd-151/serial\.log}).and_return(true)
+      allow(File).to receive(:readlines).with(%r{\.lima/tk-default-freebsd-151/serial\.log}, chomp: true).and_return(["boot line 1", "panic: test"])
 
       expect { driver.create(state) }.to raise_error(Kitchen::ActionFailed, "boom")
       expect(state[:lima_instance]).to eq("tk-default-freebsd-151")
+      expect(logged_output.string).to include("panic: test")
     end
   end
 
