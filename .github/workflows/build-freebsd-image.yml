@@ -122,7 +122,8 @@ jobs:
 
           # Wait for SSH to answer
           echo "Waiting for FreeBSD VM to complete initial boot and start SSH..."
-          TIMEOUT=300
+          # The first boot downloads package updates before SSH is up, which can be slow
+          TIMEOUT=1800
           ELAPSED=0
           until ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -p 2222 -i id_builder builder@127.0.0.1 "true" 2>/dev/null; do
             sleep 5
