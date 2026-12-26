@@ -4,14 +4,25 @@ on:
   schedule:
     - cron: '0 3 * * 0' # Every Sunday at 03:00 UTC
   workflow_dispatch:
+    inputs:
+      freebsd_version:
+        description: 'FreeBSD release version to build'
+        required: false
+        default: '15.1'
+        type: choice
+        options:
+          - '15.1'
+          - '15.2'
 
 permissions:
   contents: write
 
 jobs:
   build-freebsd:
-    name: Build FreeBSD 15.1 Cinc Image
+    name: Build FreeBSD ${{ inputs.freebsd_version || '15.1' }} Cinc Image
     runs-on: ubuntu-latest
+    env:
+      FREEBSD_VERSION: ${{ inputs.freebsd_version || '15.1' }}
 
     steps:
       - name: Checkout repository
@@ -32,9 +43,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 qemu-utils genisoimage ovmf xz-utils curl
 
-      - name: Download Official FreeBSD 15 Image
+      - name: Download Official FreeBSD Cloud Image
         run: |
-          IMAGE_URL="https://download.freebsd.org/ftp/releases/VM-IMAGES/15.1-RELEASE/amd64/Latest/FreeBSD-15.1-RELEASE-amd64-BASIC-CLOUDINIT-zfs.qcow2.xz"
+          IMAGE_URL="https://download.freebsd.org/ftp/releases/VM-IMAGES/${FREEBSD_VERSION}-RELEASE/amd64/Latest/FreeBSD-${FREEBSD_VERSION}-RELEASE-amd64-BASIC-CLOUDINIT-zfs.qcow2.xz"
           echo "Downloading FreeBSD image from ${IMAGE_URL}..."
           curl -fSL -o freebsd-upstream.qcow2.xz "${IMAGE_URL}"
           echo "Decompressing image..."
@@ -160,7 +171,8 @@ jobs:
       - name: Compress and Hash Custom Image
         run: |
           DATE=$(date +%Y%m%d)
-          IMAGE_NAME="freebsd-15.1-cinc-amd64-${DATE}.qcow2"
+          IMAGE_NAME="freebsd-${FREEBSD_VERSION}-cinc-amd64-${DATE}.qcow2"
+          LATEST_NAME="freebsd-${FREEBSD_VERSION}-cinc-amd64-latest.qcow2.xz"
           
           echo "Compacting qcow2 disk image..."
           qemu-img convert -O qcow2 freebsd-base.qcow2 "${IMAGE_NAME}"
@@ -170,22 +182,24 @@ jobs:
           
           sha256sum "${IMAGE_NAME}.xz" > "${IMAGE_NAME}.xz.sha256"
 
-          # Create a fixed symlink/copy for the latest release asset
-          cp "${IMAGE_NAME}.xz" freebsd-15.1-cinc-amd64-latest.qcow2.xz
-          sha256sum freebsd-15.1-cinc-amd64-latest.qcow2.xz > freebsd-15.1-cinc-amd64-latest.qcow2.xz.sha256
+          # Create a fixed copy for the latest release asset
+          cp "${IMAGE_NAME}.xz" "${LATEST_NAME}"
+          sha256sum "${LATEST_NAME}" > "${LATEST_NAME}.sha256"
 
-          echo "RELEASE_TAG=v15.1-cinc-${DATE}" >> $GITHUB_ENV
+          echo "RELEASE_TAG=v${FREEBSD_VERSION}-cinc-${DATE}" >> $GITHUB_ENV
           echo "IMAGE_FILE=${IMAGE_NAME}.xz" >> $GITHUB_ENV
           echo "IMAGE_SHA=${IMAGE_NAME}.xz.sha256" >> $GITHUB_ENV
+          echo "LATEST_FILE=${LATEST_NAME}" >> $GITHUB_ENV
+          echo "LATEST_SHA=${LATEST_NAME}.sha256" >> $GITHUB_ENV
 
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          name: "FreeBSD 15.1 with Cinc Client (${{ env.RELEASE_TAG }})"
+          name: "FreeBSD ${{ env.FREEBSD_VERSION }} with Cinc Client (${{ env.RELEASE_TAG }})"
           make_latest: true
           files: |
             ${{ env.IMAGE_FILE }}
             ${{ env.IMAGE_SHA }}
-            freebsd-15.1-cinc-amd64-latest.qcow2.xz
-            freebsd-15.1-cinc-amd64-latest.qcow2.xz.sha256
+            ${{ env.LATEST_FILE }}
+            ${{ env.LATEST_SHA }}
