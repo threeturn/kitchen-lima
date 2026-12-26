@@ -78,7 +78,6 @@ jobs:
               sudo: ALL=(ALL) NOPASSWD:ALL
               groups:
                 - wheel
-              doas: permit nopass :wheel
               lock_passwd: true
               ssh_authorized_keys:
                 - ${PUBKEY}
@@ -136,38 +135,44 @@ jobs:
           done
           echo "SSH connection established in ${ELAPSED} seconds."
 
-          # Execute provisioning inside the guest
-          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222 -i id_builder builder@127.0.0.1 "CINC_VERSION='${CINC_VERSION}' sh -s" << 'EOF'
+          # Execute provisioning inside the guest. The whole script runs in one root shell
+          # because it deletes the builder user, after which sudo would no longer work.
+          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222 -i id_builder builder@127.0.0.1 "sudo env CINC_VERSION='${CINC_VERSION}' sh -s" << 'EOF'
           set -eux
+          cd /
 
           echo "=== Step 1: Upgrading base system and ports ==="
-          sudo pkg update
-          sudo pkg upgrade -y
-          sudo pkg install -y sudo curl
+          pkg update
+          pkg upgrade -y
+          pkg install -y sudo curl
 
           echo "=== Step 2: Installing Cinc Client (version: ${CINC_VERSION}) ==="
           curl -fsSL -o /tmp/cinc-install.sh https://omnitruck.cinc.sh/install.sh
-          sudo sh /tmp/cinc-install.sh -v "${CINC_VERSION}"
+          sh /tmp/cinc-install.sh -v "${CINC_VERSION}"
           rm -f /tmp/cinc-install.sh
           /opt/cinc/bin/cinc-client --version
 
           echo "=== Step 3: Cleaning up build artifacts and re-arming firstboot ==="
           # Clean package cache
-          sudo pkg clean -y -a
+          pkg clean -y -a
           # Re-arm firstboot so nuageinit and firstboot scripts run on the consumer's VM
-          sudo touch /firstboot
-          # Remove builder user and ephemeral keys
-          sudo rm -rf /home/builder/.ssh
-          sudo pw userdel builder -r -y || true
+          touch /firstboot
+          # Remove builder user, its home (including ephemeral keys) and its sudo rule
+          pw userdel builder -r
+          rm -f /usr/local/etc/sudoers.d/90-nuageinit-users
+          if pw usershow builder >/dev/null 2>&1 || [ -e /home/builder ]; then
+            echo "ERROR: builder user was not fully removed" >&2
+            exit 1
+          fi
           # Clean machine-specific identifiers and logs (preserve package defaults in /etc/rc.conf.d)
-          sudo rm -rf /tmp/* /var/tmp/* /var/log/*.log /var/log/messages* /var/log/nuageinit.log
+          rm -rf /tmp/* /var/tmp/* /var/log/*.log /var/log/messages* /var/log/nuageinit.log
           # Zero out deleted disk blocks so qemu-img and xz compress them efficiently
-          sudo dd if=/dev/zero of=/var/tmp/zero.fill bs=1M status=none || true
-          sudo rm -f /var/tmp/zero.fill
+          dd if=/dev/zero of=/var/tmp/zero.fill bs=1M status=none || true
+          rm -f /var/tmp/zero.fill
 
           echo "=== Step 4: Gracefully shutting down guest ==="
-          sudo sync
-          sudo poweroff
+          sync
+          poweroff
           EOF
 
           # Wait for QEMU process to terminate

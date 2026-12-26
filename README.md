@@ -190,7 +190,7 @@ This repository includes a fully automated GitHub Actions workflow: [`.github/wo
   - Installs Cinc Client via official omnichannel installer (`omnitruck.cinc.sh`).
 - **Sanitization & Clean State**:
   - Cleans the package cache (`pkg clean -y -a`).
-  - Removes the builder user and ephemeral SSH keys.
+  - Removes the builder user, its sudo rule, and ephemeral SSH keys.
   - Clears logs, temporary files, and machine-specific identifiers.
   - Re-creates `/firstboot` so consumer VM instances correctly trigger hostname and network configuration on their initial launch.
   - Zeroes free disk sectors (`dd if=/dev/zero ...`) to maximize compression efficiency.
