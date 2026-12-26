@@ -19,6 +19,10 @@ RSpec.describe Kitchen::Driver::Lima do
       expect(driver.send(:resolve_template, "freebsd-15.1")).to eq("template:freebsd-15")
     end
 
+    it "resolves freebsd-15.2 alias to template:freebsd-15" do
+      expect(driver.send(:resolve_template, "freebsd-15.2")).to eq("template:freebsd-15")
+    end
+
     it "resolves alma9 alias to template:almalinux-9" do
       expect(driver.send(:resolve_template, "alma9")).to eq("template:almalinux-9")
     end
