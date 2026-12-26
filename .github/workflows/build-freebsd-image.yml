@@ -140,7 +140,10 @@ jobs:
           sudo pkg install -y sudo curl
 
           echo "=== Step 2: Installing Cinc Client ==="
-          curl -L https://omnitruck.cinc.sh/install.sh | sudo sh
+          curl -fsSL -o /tmp/cinc-install.sh https://omnitruck.cinc.sh/install.sh
+          sudo sh /tmp/cinc-install.sh
+          rm -f /tmp/cinc-install.sh
+          /opt/cinc/bin/cinc-client --version
 
           echo "=== Step 3: Cleaning up build artifacts and re-arming firstboot ==="
           # Clean package cache
