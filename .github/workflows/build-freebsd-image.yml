@@ -117,6 +117,7 @@ jobs:
             -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 \
             -device virtio-net-pci,netdev=net0 \
             -display none \
+            -serial file:serial.log \
             -daemonize \
             -pidfile qemu.pid
 
@@ -129,7 +130,8 @@ jobs:
             sleep 5
             ELAPSED=$((ELAPSED + 5))
             if [ $ELAPSED -ge $TIMEOUT ]; then
-              echo "Timeout waiting for FreeBSD SSH!" >&2
+              echo "Timeout waiting for FreeBSD SSH! Last console output:" >&2
+              tail -n 100 serial.log >&2 || true
               kill $(cat qemu.pid) || true
               exit 1
             fi
