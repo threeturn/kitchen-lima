@@ -119,7 +119,7 @@ module Kitchen
         when Array, Hash
           JSON.generate(value)
         else
-          "\"#{value}\""
+          JSON.generate(value.to_s)
         end
       end
 
