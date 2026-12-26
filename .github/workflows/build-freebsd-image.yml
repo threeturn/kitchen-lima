@@ -8,7 +8,7 @@ on:
       freebsd_version:
         description: 'FreeBSD release version to build'
         required: false
-        default: '15.2'
+        default: '15.1'
         type: choice
         options:
           - '15.1'
@@ -24,10 +24,10 @@ permissions:
 
 jobs:
   build-freebsd:
-    name: Build FreeBSD ${{ inputs.freebsd_version || '15.2' }} Cinc Image
+    name: Build FreeBSD ${{ inputs.freebsd_version || '15.1' }} Cinc Image
     runs-on: ubuntu-latest
     env:
-      FREEBSD_VERSION: ${{ inputs.freebsd_version || '15.2' }}
+      FREEBSD_VERSION: ${{ inputs.freebsd_version || '15.1' }}
       CINC_VERSION: ${{ inputs.cinc_version || '19' }}
 
     steps:
