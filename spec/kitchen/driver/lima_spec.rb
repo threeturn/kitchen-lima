@@ -109,6 +109,10 @@ RSpec.describe Kitchen::Driver::Lima do
         expect(cmd).to include('--set=.guestInstallPrefix = "/opt/local"')
       end
     end
+
+    it "properly escapes strings with quotes, backslashes, and newlines" do
+      expect(driver.send(:format_yaml_scalar, "a \"b\" \\ c\nd")).to eq('"a \\"b\\" \\\\ c\\nd"')
+    end
   end
 
   describe "#destroy" do
