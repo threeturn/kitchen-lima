@@ -1,0 +1,193 @@
+name: Build & Publish AlmaLinux Cloud Image
+
+on:
+  schedule:
+    - cron: '0 4 * * 0' # Every Sunday at 04:00 UTC
+  workflow_dispatch:
+    inputs:
+      almalinux_version:
+        description: 'AlmaLinux 10 minor release to build'
+        required: false
+        default: '10.3'
+        type: string
+      cinc_version:
+        description: 'Cinc major or exact version passed to install.sh -v (e.g. 19)'
+        required: false
+        default: '19'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-almalinux:
+    name: Build AlmaLinux ${{ inputs.almalinux_version || '10.3' }} Cinc Image
+    runs-on: ubuntu-latest
+    env:
+      ALMALINUX_VERSION: ${{ inputs.almalinux_version || '10.3' }}
+      CINC_VERSION: ${{ inputs.cinc_version || '19' }}
+      # x86_64_v2 also runs on CPUs without AVX2, which the regular x86_64 build requires
+      IMAGE_ARCH: x86_64_v2
+
+    steps:
+      - name: Verify KVM Availability
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo "KVM acceleration is available."
+            sudo chmod 666 /dev/kvm
+          else
+            echo "ERROR: /dev/kvm is not available." >&2
+            exit 1
+          fi
+
+      - name: Install QEMU and Build Utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils genisoimage curl
+
+      - name: Download Official AlmaLinux Cloud Image
+        run: |
+          BASE_URL="https://repo.almalinux.org/almalinux/${ALMALINUX_VERSION}/cloud/${IMAGE_ARCH}/images"
+          UPSTREAM="AlmaLinux-10-GenericCloud-latest.${IMAGE_ARCH}.qcow2"
+          curl -fSL -o "${UPSTREAM}" "${BASE_URL}/${UPSTREAM}"
+          curl -fsSL "${BASE_URL}/CHECKSUM" | grep " ${UPSTREAM}\$" | sha256sum -c -
+          mv "${UPSTREAM}" almalinux-base.qcow2
+
+      - name: Generate Ephemeral SSH Key and CI Data Seed ISO
+        run: |
+          ssh-keygen -t ed25519 -N "" -f id_builder
+          PUBKEY=$(cat id_builder.pub)
+
+          cat << EOF > user-data
+          #cloud-config
+          users:
+            - name: builder
+              shell: /bin/bash
+              sudo: ALL=(ALL) NOPASSWD:ALL
+              lock_passwd: true
+              ssh_authorized_keys:
+                - ${PUBKEY}
+          EOF
+
+          cat << 'EOF' > meta-data
+          instance-id: build-almalinux-10
+          local-hostname: build-almalinux-10
+          EOF
+
+          genisoimage -output cidata.iso -volid cidata -joliet -rock user-data meta-data
+
+      - name: Boot QEMU and Provision AlmaLinux Guest
+        run: |
+          # discard=unmap lets fstrim in the guest shrink the image
+          qemu-system-x86_64 \
+            -m 2048 \
+            -smp 2 \
+            -cpu host \
+            -enable-kvm \
+            -machine q35 \
+            -drive file=almalinux-base.qcow2,if=virtio,format=qcow2,discard=unmap \
+            -drive file=cidata.iso,if=virtio,media=cdrom \
+            -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 \
+            -device virtio-net-pci,netdev=net0 \
+            -display none \
+            -daemonize \
+            -pidfile qemu.pid
+          QEMU_PID=$(cat qemu.pid)
+
+          SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -p 2222 -i id_builder"
+
+          echo "Waiting for AlmaLinux VM to boot and start SSH..."
+          TIMEOUT=300
+          ELAPSED=0
+          until ssh ${SSH_OPTS} builder@127.0.0.1 "true" 2>/dev/null; do
+            sleep 5
+            ELAPSED=$((ELAPSED + 5))
+            if [ $ELAPSED -ge $TIMEOUT ]; then
+              echo "Timeout waiting for AlmaLinux SSH!" >&2
+              kill "${QEMU_PID}" || true
+              exit 1
+            fi
+          done
+          echo "SSH connection established in ${ELAPSED} seconds."
+
+          # The whole script runs in one root shell because it deletes the builder user,
+          # after which sudo would no longer work.
+          ssh ${SSH_OPTS} builder@127.0.0.1 "sudo env CINC_VERSION='${CINC_VERSION}' ALMALINUX_VERSION='${ALMALINUX_VERSION}' bash -s" << 'EOF'
+          set -eux
+          cd /
+          cloud-init status --wait || true
+
+          echo "=== Step 1: Upgrading packages ==="
+          dnf upgrade -y </dev/null
+          # The mirrors move on to the next minor release; don't publish that under this name
+          . /etc/os-release
+          if [ "${VERSION_ID}" != "${ALMALINUX_VERSION}" ]; then
+            echo "ERROR: expected AlmaLinux ${ALMALINUX_VERSION}, got ${VERSION_ID}" >&2
+            exit 1
+          fi
+
+          echo "=== Step 2: Installing Cinc Client (version: ${CINC_VERSION}) ==="
+          curl -fsSL -o /tmp/cinc-install.sh https://omnitruck.cinc.sh/install.sh
+          bash /tmp/cinc-install.sh -v "${CINC_VERSION}" </dev/null
+          /opt/cinc/bin/cinc-client --version
+
+          echo "=== Step 3: Cleaning up build artifacts and resetting cloud-init ==="
+          dnf clean all
+          # Remove builder user, its home (including ephemeral keys) and its sudo rule.
+          # -f is needed because this SSH session still belongs to builder.
+          userdel -r -f builder
+          rm -f /etc/sudoers.d/90-cloud-init-users
+          if id builder >/dev/null 2>&1 || [ -e /home/builder ]; then
+            echo "ERROR: builder user was not fully removed" >&2
+            exit 1
+          fi
+          # Remove SSH host keys; new ones are generated on the consumer's first boot
+          rm -f /etc/ssh/ssh_host_*
+          # Make cloud-init treat the consumer's first boot as a new machine
+          cloud-init clean --logs --seed --machine-id --configs all
+          rm -rf /root/.ssh /var/lib/systemd/random-seed /tmp/* /var/tmp/* /var/cache/dnf/*
+          find /var/log -type f -exec truncate -s 0 {} +
+          sync
+          fstrim -av
+
+          echo "=== Step 4: Gracefully shutting down guest ==="
+          # Delayed so that this SSH session can end with a clean exit status
+          systemd-run --on-active=3s systemctl poweroff
+          EOF
+
+          echo "Waiting for QEMU VM shutdown..."
+          ELAPSED=0
+          while kill -0 "${QEMU_PID}" 2>/dev/null; do
+            sleep 2
+            ELAPSED=$((ELAPSED + 2))
+            if [ $ELAPSED -ge 180 ]; then
+              echo "Timeout waiting for the VM to shut down!" >&2
+              kill "${QEMU_PID}" || true
+              exit 1
+            fi
+          done
+          echo "QEMU VM terminated cleanly."
+
+      - name: Compress and Hash Custom Image
+        run: |
+          DATE=$(date +%Y%m%d)
+          IMAGE_FILE="almalinux-${ALMALINUX_VERSION}-cinc-${IMAGE_ARCH}-${DATE}.qcow2"
+
+          # Compressed inside the qcow2 rather than with xz, so Lima can use the
+          # download directly instead of unpacking it for every new VM
+          qemu-img convert -c -O qcow2 almalinux-base.qcow2 "${IMAGE_FILE}"
+          sha256sum "${IMAGE_FILE}" | tee "${IMAGE_FILE}.sha256"
+          ls -lh "${IMAGE_FILE}"
+
+          echo "RELEASE_TAG=almalinux-${ALMALINUX_VERSION}-cinc-${DATE}" >> $GITHUB_ENV
+          echo "IMAGE_FILE=${IMAGE_FILE}" >> $GITHUB_ENV
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: "AlmaLinux ${{ env.ALMALINUX_VERSION }} with Cinc Client (${{ env.RELEASE_TAG }})"
+          make_latest: false
+          files: |
+            ${{ env.IMAGE_FILE }}
+            ${{ env.IMAGE_FILE }}.sha256
