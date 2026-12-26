@@ -50,7 +50,7 @@ module Kitchen
         info("Creating Lima VM '#{vm_name}' from #{tpl} using #{config[:vm_type]}...")
         run_cmd(cmd)
 
-        ssh_config_path = File.expand_path("~/.lima/#{vm_name}/ssh.config")
+        ssh_config_path = File.join(lima_home, vm_name, "ssh.config")
         raise ActionFailed, "Lima SSH config not found at #{ssh_config_path}" unless File.exist?(ssh_config_path)
 
         ssh_cfg = File.read(ssh_config_path)
@@ -73,6 +73,13 @@ module Kitchen
       end
 
       private
+
+      def lima_home
+        env_home = ENV["LIMA_HOME"]
+        return File.expand_path(env_home) if env_home && !env_home.empty?
+
+        File.expand_path("~/.lima")
+      end
 
       def resolve_template(raw)
         return raw if raw.start_with?("http://", "https://")
