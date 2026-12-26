@@ -215,7 +215,7 @@ This repository includes two GitHub Actions workflows that build and publish ima
   - Converts and compacts the disk image using `qemu-img convert -O qcow2`.
   - Compresses using `xz -9 -T0` (multi-threaded), reducing image size to ~700 MiB (safely below GitHub's 2GB release limit).
   - Calculates SHA256 checksums.
-  - Automatically publishes releases with version tag `v15.1-cinc-YYYYMMDD` and a persistent `latest` asset.
+  - Automatically publishes releases with version tag `v15.2-cinc-YYYYMMDD` and a persistent `latest` asset.
 - **Schedule**: Automatically runs on a weekly schedule (every Sunday at 03:00 UTC) or manually via `workflow_dispatch`.
 
 ### Building Custom Images Manually
