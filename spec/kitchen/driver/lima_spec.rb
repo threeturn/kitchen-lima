@@ -158,6 +158,24 @@ RSpec.describe Kitchen::Driver::Lima do
     end
   end
 
+  describe "#create after an earlier create" do
+    it "does nothing when the VM was fully created" do
+      state.merge!(lima_instance: vm_name, hostname: "127.0.0.1")
+      expect(driver).not_to receive(:run_cmd)
+      expect(driver).not_to receive(:system)
+      driver.create(state)
+    end
+
+    it "removes the partial VM and starts again when the earlier create failed" do
+      state[:lima_instance] = vm_name
+      expect(driver).to receive(:system)
+        .with("limactl", "delete", "--force", vm_name, out: File::NULL, err: File::NULL).ordered.and_return(true)
+      expect(driver).to receive(:run_cmd).ordered.and_raise(Kitchen::ActionFailed, "boom again")
+
+      expect { driver.create(state) }.to raise_error(Kitchen::ActionFailed, "boom again")
+    end
+  end
+
   describe "#destroy" do
     it "does not delete anything without recorded state" do
       expect(driver).not_to receive(:system)
