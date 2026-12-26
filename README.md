@@ -174,13 +174,29 @@ platforms:
         - '.images[0].digest = "sha256:2238ca173552d7bfaf9e390b66d4d3890ec5d2f4355a7011a6fa69ce0a3a5f6b"'
 ```
 
+### AlmaLinux 10.3 with Cinc
+AlmaLinux images with Cinc Client pre-installed are published as `almalinux-10.3-cinc-YYYYMMDD` releases. They are based on the `x86_64_v2` build, so they also run on Intel Macs without AVX2. Replace `YYYYMMDD` and the digest with the values from the [release](https://github.com/threeturn/kitchen-lima/releases) you want to use:
+
+```yaml
+platforms:
+  - name: almalinux-10.3
+    driver:
+      template: almalinux-10
+      set:
+        - '.images[0].location = "https://github.com/threeturn/kitchen-lima/releases/download/almalinux-10.3-cinc-YYYYMMDD/almalinux-10.3-cinc-x86_64_v2-YYYYMMDD.qcow2"'
+        - '.images[0].digest = "sha256:<contents of the .sha256 file>"'
+```
+
 ---
 
 ## Automated Image Build Pipeline (GitHub Actions)
 
-This repository includes a fully automated GitHub Actions workflow: [`.github/workflows/build-freebsd-image.yml`](.github/workflows/build-freebsd-image.yml).
+This repository includes two GitHub Actions workflows that build and publish images every Sunday:
 
-### Workflow Features
+- FreeBSD: [`.github/workflows/build-freebsd-image.yml`](.github/workflows/build-freebsd-image.yml), described below.
+- AlmaLinux: [`.github/workflows/build-almalinux-image.yml`](.github/workflows/build-almalinux-image.yml), which follows the same steps but resets `cloud-init` instead of re-arming `/firstboot`, and publishes a compressed `.qcow2` instead of `.qcow2.xz`.
+
+### FreeBSD Workflow Features
 - **Hardware Acceleration**: Runs on Ubuntu GitHub Actions runners with native KVM (`/dev/kvm`) acceleration.
 - **UEFI Boot with OVMF**: Boots FreeBSD under QEMU matching real-world modern environments.
 - **Cloud-Init (cidata) Provisioning**: Generates an ephemeral ISO containing `user-data` and `meta-data` to inject builder SSH keys via `nuageinit`.
@@ -207,6 +223,7 @@ You can trigger the image build directly via GitHub CLI:
 
 ```bash
 gh workflow run "Build & Publish FreeBSD Cloud Image" --repo threeturn/kitchen-lima
+gh workflow run "Build & Publish AlmaLinux Cloud Image" --repo threeturn/kitchen-lima
 ```
 
 ---
