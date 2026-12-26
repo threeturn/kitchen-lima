@@ -9,7 +9,9 @@ RSpec.describe Kitchen::Driver::Lima do
   let(:platform) { double("platform", name: "freebsd-15.1") }
   let(:suite) { double("suite", name: "default") }
   let(:instance) { double("instance", name: "default-freebsd-151", platform: platform, suite: suite, logger: logger) }
-  let(:config) { { template: "freebsd-15.1" } }
+  let(:kitchen_root) { "/projects/cookbook-a" }
+  let(:vm_name) { "tk-default-freebsd-151-#{Digest::SHA256.hexdigest(kitchen_root)[0, 8]}" }
+  let(:config) { { kitchen_root: kitchen_root, template: "freebsd-15.1" } }
   let(:state) { {} }
 
   subject(:driver) { described_class.new(config).finalize_config!(instance) }
@@ -47,6 +49,15 @@ RSpec.describe Kitchen::Driver::Lima do
     end
   end
 
+  describe "#default_vm_name" do
+    it "is stable for a project and differs between projects" do
+      other = described_class.new(config.merge(kitchen_root: "/projects/cookbook-b")).finalize_config!(instance)
+
+      expect(driver.send(:default_vm_name)).to eq(vm_name)
+      expect(other.send(:default_vm_name)).not_to eq(vm_name)
+    end
+  end
+
   describe "#create" do
     let(:executed_commands) { [] }
     let(:ssh_config_content) do
@@ -61,26 +72,27 @@ RSpec.describe Kitchen::Driver::Lima do
     before do
       allow(driver).to receive(:run_cmd) { |cmd| executed_commands << cmd; true }
       allow(File).to receive(:exist?).and_call_original
-      allow(File).to receive(:exist?).with(%r{\.lima/tk-default-freebsd-151/ssh\.config}).and_return(true)
+      allow(File).to receive(:exist?).with(%r{\.lima/#{vm_name}/ssh\.config}).and_return(true)
       allow(File).to receive(:read).and_call_original
-      allow(File).to receive(:read).with(%r{\.lima/tk-default-freebsd-151/ssh\.config}).and_return(ssh_config_content)
+      allow(File).to receive(:read).with(%r{\.lima/#{vm_name}/ssh\.config}).and_return(ssh_config_content)
     end
 
     it "builds the basic limactl start command" do
       driver.create(state)
       cmd = executed_commands.first
-      expect(cmd).to include("limactl", "start", "--name=tk-default-freebsd-151", "--vm-type=qemu")
+      expect(cmd).to include("limactl", "start", "--name=#{vm_name}", "--vm-type=qemu")
       expect(cmd).to include("--cpus=2", "--memory=2", "--tty=false", "template:freebsd-15")
       expect(state[:hostname]).to eq("127.0.0.1")
       expect(state[:port]).to eq(54321)
       expect(state[:username]).to eq("testuser")
       expect(state[:ssh_key]).to eq("/path/to/key")
-      expect(state[:lima_instance]).to eq("tk-default-freebsd-151")
+      expect(state[:lima_instance]).to eq(vm_name)
     end
 
     context "with explicit set expressions" do
       let(:config) do
         {
+          kitchen_root: kitchen_root,
           template: "freebsd-15.1",
           set: [
             ".upgradePackages = false",
@@ -100,6 +112,7 @@ RSpec.describe Kitchen::Driver::Lima do
     context "with structured lima_config" do
       let(:config) do
         {
+          kitchen_root: kitchen_root,
           template: "freebsd-15.1",
           lima_config: {
             upgradePackages: false,
@@ -126,26 +139,31 @@ RSpec.describe Kitchen::Driver::Lima do
       custom_home = "/tmp/custom-lima-home"
       allow(ENV).to receive(:[]).and_call_original
       allow(ENV).to receive(:[]).with("LIMA_HOME").and_return(custom_home)
-      allow(File).to receive(:exist?).with("#{custom_home}/tk-default-freebsd-151/ssh.config").and_return(true)
-      allow(File).to receive(:read).with("#{custom_home}/tk-default-freebsd-151/ssh.config").and_return(ssh_config_content)
+      allow(File).to receive(:exist?).with("#{custom_home}/#{vm_name}/ssh.config").and_return(true)
+      allow(File).to receive(:read).with("#{custom_home}/#{vm_name}/ssh.config").and_return(ssh_config_content)
 
       driver.create(state)
       expect(state[:port]).to eq(54321)
-      expect(state[:lima_instance]).to eq("tk-default-freebsd-151")
+      expect(state[:lima_instance]).to eq(vm_name)
     end
 
     it "preserves state[:lima_instance] and logs serial.log tail when create fails" do
       allow(driver).to receive(:run_cmd).and_raise(Kitchen::ActionFailed, "boom")
-      allow(File).to receive(:exist?).with(%r{\.lima/tk-default-freebsd-151/serial\.log}).and_return(true)
-      allow(File).to receive(:readlines).with(%r{\.lima/tk-default-freebsd-151/serial\.log}, chomp: true).and_return(["boot line 1", "panic: test"])
+      allow(File).to receive(:exist?).with(%r{\.lima/#{vm_name}/serial\.log}).and_return(true)
+      allow(File).to receive(:readlines).with(%r{\.lima/#{vm_name}/serial\.log}, chomp: true).and_return(["boot line 1", "panic: test"])
 
       expect { driver.create(state) }.to raise_error(Kitchen::ActionFailed, "boom")
-      expect(state[:lima_instance]).to eq("tk-default-freebsd-151")
+      expect(state[:lima_instance]).to eq(vm_name)
       expect(logged_output.string).to include("panic: test")
     end
   end
 
   describe "#destroy" do
+    it "does not delete anything without recorded state" do
+      expect(driver).not_to receive(:system)
+      driver.destroy(state)
+    end
+
     it "calls limactl delete with force" do
       state[:lima_instance] = "tk-test-vm"
       expect(driver).to receive(:system).with("limactl", "delete", "--force", "tk-test-vm", out: File::NULL, err: File::NULL).and_return(true)
