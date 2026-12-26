@@ -125,6 +125,13 @@ RSpec.describe Kitchen::Driver::Lima do
       expect(state[:port]).to eq(54321)
       expect(state[:lima_instance]).to eq("tk-default-freebsd-151")
     end
+
+    it "preserves state[:lima_instance] when create fails" do
+      allow(driver).to receive(:run_cmd).and_raise(Kitchen::ActionFailed, "boom")
+
+      expect { driver.create(state) }.to raise_error(Kitchen::ActionFailed, "boom")
+      expect(state[:lima_instance]).to eq("tk-default-freebsd-151")
+    end
   end
 
   describe "#destroy" do
