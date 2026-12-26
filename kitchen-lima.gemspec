@@ -21,4 +21,5 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_runtime_dependency "test-kitchen", ">= 3.0", "< 5"
+  spec.add_development_dependency "rspec", "~> 3.12"
 end
