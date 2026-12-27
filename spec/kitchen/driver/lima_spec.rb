@@ -29,6 +29,11 @@ RSpec.describe Kitchen::Driver::Lima do
       expect(driver.send(:resolve_template, "alma10")).to eq("template:almalinux-10")
     end
 
+    it "resolves almalinux-10.3 aliases to template:almalinux-10" do
+      expect(driver.send(:resolve_template, "almalinux-10.3")).to eq("template:almalinux-10")
+      expect(driver.send(:resolve_template, "almalinux10.3")).to eq("template:almalinux-10")
+    end
+
     it "resolves alma9 alias to template:almalinux-9" do
       expect(driver.send(:resolve_template, "alma9")).to eq("template:almalinux-9")
     end

@@ -139,7 +139,7 @@ module Kitchen
         case raw
         when "freebsd-15.2", "freebsd15.2", "freebsd-15.1", "freebsd15.1", "freebsd15", "freebsd"
           "freebsd-15"
-        when "alma10", "almalinux10", "almalinux-10"
+        when "almalinux-10.3", "almalinux10.3", "alma10", "almalinux10", "almalinux-10"
           "almalinux-10"
         when "alma9", "almalinux9", "almalinux-9"
           "almalinux-9"
