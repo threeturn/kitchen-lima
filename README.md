@@ -79,8 +79,8 @@ platforms:
     driver:
       template: freebsd-15
       set:
-        - '.images[0].location = "https://github.com/threeturn/kitchen-lima/releases/download/v15.1-cinc-20261111/freebsd-15.1-cinc-amd64-latest.qcow2.xz"'
-        - '.images[0].digest = "sha256:2238ca173552d7bfaf9e390b66d4d3890ec5d2f4355a7011a6fa69ce0a3a5f6b"'
+        - '.images[0].location = "https://github.com/threeturn/kitchen-lima/releases/download/v15.1-cinc-20261226/freebsd-15.1-cinc-amd64-latest.qcow2.xz"'
+        - '.images[0].digest = "sha256:bb78f74237c0cb9fd057f3c85bdc33c47712d96493595887475c078f3bf3910b"'
 
   - name: ubuntu-24.04
 
@@ -170,8 +170,8 @@ platforms:
     driver:
       template: freebsd-15
       set:
-        - '.images[0].location = "https://github.com/threeturn/kitchen-lima/releases/download/v15.1-cinc-20261111/freebsd-15.1-cinc-amd64-latest.qcow2.xz"'
-        - '.images[0].digest = "sha256:2238ca173552d7bfaf9e390b66d4d3890ec5d2f4355a7011a6fa69ce0a3a5f6b"'
+        - '.images[0].location = "https://github.com/threeturn/kitchen-lima/releases/download/v15.1-cinc-20261226/freebsd-15.1-cinc-amd64-latest.qcow2.xz"'
+        - '.images[0].digest = "sha256:bb78f74237c0cb9fd057f3c85bdc33c47712d96493595887475c078f3bf3910b"'
 ```
 
 ### AlmaLinux 10.3 with Cinc
